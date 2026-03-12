@@ -1,0 +1,13 @@
+# Deploy to Render.com (free) - gives you a public HTTPS link
+# Go to https://dashboard.render.com → New → Blueprint → connect repo and select this file
+# Or: New → Web Service → connect your repo, then use Build: npm install, Start: npm start
+
+services:
+  - type: web
+    name: loc-link
+    env: node
+    buildCommand: npm install
+    startCommand: npm start
+    envVars:
+      - key: NODE_ENV
+        value: production

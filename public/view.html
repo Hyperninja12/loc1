@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>View locations</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      padding: 1.5rem;
+      background: #0f0f12;
+      color: #e4e4e7;
+    }
+    h1 { font-size: 1.25rem; margin-bottom: 0.5rem; }
+    .meta { color: #71717a; font-size: 0.875rem; margin-bottom: 1.5rem; }
+    ul { list-style: none; padding: 0; margin: 0; }
+    li {
+      background: #18181b;
+      padding: 1rem;
+      margin-bottom: 0.75rem;
+      border-radius: 8px;
+      border: 1px solid #27272a;
+    }
+    li time { color: #a1a1aa; font-size: 0.8rem; }
+    .coords { font-family: ui-monospace, monospace; font-size: 0.9rem; margin: 0.25rem 0; }
+    a.map { color: #3b82f6; text-decoration: none; font-size: 0.875rem; }
+    a.map:hover { text-decoration: underline; }
+    .empty { color: #71717a; padding: 2rem; text-align: center; }
+    .err { color: #ef4444; }
+  </style>
+</head>
+<body>
+  <h1>Locations</h1>
+  <p class="meta" id="meta">Loading…</p>
+  <ul id="list"></ul>
+  <script>
+    (function () {
+      const path = window.location.pathname;
+      const match = path.match(/^\/view\/([a-f0-9]+)$/i);
+      const id = match ? match[1] : null;
+      const meta = document.getElementById('meta');
+      const list = document.getElementById('list');
+
+      if (!id) {
+        meta.textContent = 'Invalid link.';
+        return;
+      }
+
+      fetch('/api/locations/' + id)
+        .then(function (r) {
+          if (!r.ok) throw new Error('Not found');
+          return r.json();
+        })
+        .then(function (data) {
+          meta.textContent = 'Link created ' + new Date(data.createdAt).toLocaleString() + '. Clicks: ' + data.locations.length;
+          if (data.locations.length === 0) {
+            list.innerHTML = '<li class="empty">No locations yet. Share your tracking link and when someone opens it and allows location, it will appear here.</li>';
+            return;
+          }
+          list.innerHTML = data.locations.map(function (loc) {
+            const time = new Date(loc.timestamp).toLocaleString();
+            const mapUrl = 'https://www.google.com/maps?q=' + loc.latitude + ',' + loc.longitude;
+            const acc = loc.accuracy != null ? ' (±' + Math.round(loc.accuracy) + ' m)' : '';
+            return (
+              '<li>' +
+              '<time>' + time + '</time>' +
+              '<div class="coords">' + loc.latitude + ', ' + loc.longitude + acc + '</div>' +
+              '<a class="map" href="' + mapUrl + '" target="_blank" rel="noopener">Open in Google Maps</a>' +
+              '</li>'
+            );
+          }).join('');
+        })
+        .catch(function () {
+          meta.textContent = 'Could not load locations. Link may be invalid or expired.';
+          meta.className = 'meta err';
+        });
+    })();
+  </script>
+</body>
+</html>

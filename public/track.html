@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Loading…</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, sans-serif;
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #0f0f12;
+      color: #e4e4e7;
+    }
+    .box {
+      text-align: center;
+      padding: 2rem;
+      max-width: 320px;
+    }
+    .status { color: #a1a1aa; margin-top: 1rem; }
+    .done { color: #22c55e; }
+    .err { color: #ef4444; }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <p id="msg">Checking your location…</p>
+    <p id="sub" class="status">This page may ask for location access.</p>
+  </div>
+  <script>
+    (function () {
+      const path = window.location.pathname;
+      const match = path.match(/^\/t\/([a-f0-9]+)$/i);
+      const id = match ? match[1] : null;
+      const msg = document.getElementById('msg');
+      const sub = document.getElementById('sub');
+
+      if (!id) {
+        msg.textContent = 'Invalid link.';
+        sub.textContent = '';
+        return;
+      }
+
+      function sendLocation(lat, lng, accuracy, timestamp) {
+        fetch('/api/location/' + id, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            latitude: lat,
+            longitude: lng,
+            accuracy: accuracy ?? null,
+            timestamp: timestamp || new Date().toISOString()
+          })
+        })
+          .then(function (r) { return r.json(); })
+          .then(function () {
+            msg.textContent = 'Thanks!';
+            sub.textContent = 'You can close this page.';
+            sub.className = 'status done';
+          })
+          .catch(function () {
+            msg.textContent = 'Something went wrong.';
+            sub.textContent = 'Please try again later.';
+            sub.className = 'status err';
+          });
+      }
+
+      if (!navigator.geolocation) {
+        msg.textContent = 'Location is not supported in this browser.';
+        sub.textContent = '';
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        function (pos) {
+          sendLocation(
+            pos.coords.latitude,
+            pos.coords.longitude,
+            pos.coords.accuracy,
+            new Date(pos.timestamp).toISOString()
+          );
+        },
+        function (err) {
+          msg.textContent = 'Location was not shared.';
+          sub.textContent = err.message || 'Permission denied or unavailable.';
+          sub.className = 'status err';
+        },
+        { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+      );
+    })();
+  </script>
+</body>
+</html>
