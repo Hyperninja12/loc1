@@ -29,11 +29,32 @@
     a.map:hover { text-decoration: underline; }
     .empty { color: #71717a; padding: 2rem; text-align: center; }
     .err { color: #ef4444; }
+    .camera-section { margin-bottom: 1.5rem; }
+    .camera-section h2 { font-size: 1rem; margin-bottom: 0.5rem; color: #a1a1aa; }
+    #camera-feed {
+      width: 100%;
+      max-width: 480px;
+      border-radius: 8px;
+      background: #18181b;
+      border: 1px solid #27272a;
+      aspect-ratio: 4/3;
+      object-fit: cover;
+    }
+    .camera-meta { color: #71717a; font-size: 0.75rem; margin-top: 0.25rem; }
+    .camera-placeholder { color: #71717a; padding: 2rem; text-align: center; background: #18181b; border-radius: 8px; border: 1px solid #27272a; max-width: 480px; }
+    .hidden { display: none; }
   </style>
 </head>
 <body>
-  <h1>Locations</h1>
+  <h1>Locations &amp; camera</h1>
   <p class="meta" id="meta">Loading…</p>
+  <div class="camera-section">
+    <h2>Live camera</h2>
+    <img id="camera-feed" class="hidden" alt="Live feed" />
+    <p id="camera-placeholder" class="camera-placeholder">No camera feed yet. When they open the link and allow camera, it will appear here.</p>
+    <p id="camera-meta" class="camera-meta"></p>
+  </div>
+  <h2 style="font-size:1rem;color:#a1a1aa;margin-bottom:0.5rem">Locations</h2>
   <ul id="list"></ul>
   <script>
     (function () {
@@ -42,11 +63,36 @@
       const id = match ? match[1] : null;
       const meta = document.getElementById('meta');
       const list = document.getElementById('list');
+      const cameraFeed = document.getElementById('camera-feed');
+      const cameraPlaceholder = document.getElementById('camera-placeholder');
+      const cameraMeta = document.getElementById('camera-meta');
 
       if (!id) {
         meta.textContent = 'Invalid link.';
         return;
       }
+
+      function pollCamera() {
+        fetch('/api/camera/' + id + '?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) {
+            if (r.status === 204) return null;
+            return r.blob();
+          })
+          .then(function (blob) {
+            if (blob) {
+              const url = URL.createObjectURL(blob);
+              if (cameraFeed.src) URL.revokeObjectURL(cameraFeed.src);
+              cameraFeed.src = url;
+              cameraFeed.classList.remove('hidden');
+              cameraPlaceholder.classList.add('hidden');
+              cameraMeta.textContent = 'Last frame: ' + new Date().toLocaleTimeString() + ' (updates every 2s)';
+            }
+          })
+          .catch(function () {});
+      }
+
+      setInterval(pollCamera, 2000);
+      pollCamera();
 
       fetch('/api/locations/' + id)
         .then(function (r) {
